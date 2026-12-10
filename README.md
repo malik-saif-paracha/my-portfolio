@@ -1,343 +1,52 @@
-# My Store - Complete eCommerce Website
+# Portfolio application setup
 
-A full-stack eCommerce platform with frontend and backend, featuring products in Cosmetics and Baby Dresses categories.
+The portfolio now runs as a PHP application. Serve the project through PHP; opening `index.php` as a local file or with a static-only server will not run authentication.
 
-## Project Structure
+## Requirements
 
-```
-my-store/
-├── frontend/
-│   ├── index.html              # Homepage
-│   ├── products.html           # Product listing
-│   ├── product-detail.html     # Product details page
-│   ├── cart.html               # Shopping cart
-│   ├── checkout.html           # Order form
-│   ├── admin.html              # Admin panel
-│   ├── css/
-│   │   └── styles.css          # Main stylesheet
-│   ├── js/
-│   │   ├── main.js             # Shared functions
-│   │   ├── cart.js             # Cart functionality
-│   │   └── admin.js            # Admin panel logic
-│   └── images/                 # Product images folder
-├── backend/
-│   ├── server.js               # Express server
-│   ├── package.json            # Dependencies
-│   ├── models/
-│   │   ├── Product.js          # Product schema
-│   │   └── Order.js            # Order schema
-│   └── routes/
-│       ├── products.js         # Product API routes
-│       └── orders.js           # Order API routes
-└── README.md                   # Setup instructions
-```
+- PHP 8.1 or newer with `pdo_mysql`, `openssl`, and `session` enabled.
+- MySQL 5.7+ or a compatible MariaDB server.
+- Composer 2.
+- Apache with `.htaccess` enabled, or equivalent web-server rules that deny direct access to `config/`, `includes/`, `database/`, `bin/`, `vendor/`, and environment/configuration files.
 
-## Features
+## Database and local run
 
-### Frontend
-- ✅ Responsive design (mobile + desktop)
-- ✅ Homepage with category showcase
-- ✅ Product listing with filtering
-- ✅ Product detail pages
-- ✅ Shopping cart with local storage
-- ✅ Checkout with order form
-- ✅ Admin panel with product management
-- ✅ Modern UI with smooth interactions
+1. Create a dedicated MySQL application user with a strong password. Use a separate database administrator account to apply `database/setup.sql`; the script creates `portfolio_db` and the required tables.
+2. Set the environment variables listed in `.env.example`. `config/database.php` reads them from the PHP process; the app does not load a credential file from the public web root. Keep real secrets in the host's environment/secret manager.
+3. Install PHPMailer and start the PHP development server:
 
-### Backend
-- ✅ Node.js with Express
-- ✅ MongoDB database integration
-- ✅ RESTful API endpoints
-- ✅ Product CRUD operations
-- ✅ Order management
-- ✅ CORS support
-
-### Admin Features
-- ✅ Add products (name, price, image, category, description)
-- ✅ Edit products
-- ✅ Delete products
-- ✅ View all orders
-- ✅ Simple hardcoded login (username: admin, password: admin123)
-
-## Prerequisites
-
-1. **Node.js** - Download from https://nodejs.org/
-2. **MongoDB** - Download from https://www.mongodb.com/try/download/community
-3. **Git** (optional, for cloning)
-
-## Setup Instructions
-
-### Step 1: Install MongoDB
-
-#### Windows:
-1. Download MongoDB Community Server from https://www.mongodb.com/try/download/community
-2. Run the installer and follow the installation wizard
-3. Select "Install MongoDB as a Service" option
-4. MongoDB will automatically start as a Windows service
-5. Verify installation by opening Command Prompt and typing:
-   ```bash
-   mongosh
-   ```
-   You should see a MongoDB connection prompt.
-
-#### Mac/Linux:
-```bash
-# Using Homebrew (Mac)
-brew tap mongodb/brew
-brew install mongodb-community
-brew services start mongodb-community
-
-# Linux (Ubuntu)
-sudo apt-get install -y mongodb
-sudo systemctl start mongod
-```
-
-### Step 2: Start MongoDB
-
-#### Windows (if not auto-started):
-```bash
-mongod
-```
-
-#### Mac/Linux:
-```bash
-# MongoDB should be running automatically if installed as service
-# If not, start it with:
-mongosh  # For newer versions
-# OR
-mongo    # For older versions
-```
-
-### Step 3: Install Backend Dependencies
-
-1. Open Command Prompt/Terminal
-2. Navigate to the backend folder:
-   ```bash
-   cd backend
-   ```
-3. Install NPM packages:
-   ```bash
-   npm install
+   ```powershell
+   composer install --no-dev --optimize-autoloader
+   php -S 127.0.0.1:8000 -t .
    ```
 
-### Step 4: Start the Backend Server
+4. Open `http://127.0.0.1:8000/`. Do not use PHP's development server in production.
 
-In the backend folder, run:
-```bash
-npm start
+The database user needs only the privileges required by the app (`SELECT`, `INSERT`, `UPDATE`, and `DELETE`) on `portfolio_db.*`; it does not need permission to create databases or tables after setup.
+
+## Initial administrator
+
+Register the owner's account through the public registration page, then run this command on the server with the database environment configured:
+
+```powershell
+php bin/make-admin.php owner@example.com
 ```
 
-You should see:
-```
-Connected to MongoDB
-Server is running on http://localhost:5000
-```
+The command is CLI-only, promotes an existing account, and does not create an account or assign a default password. Public registration always creates a regular user. Administrator accounts cannot be deactivated or deleted from the web dashboard.
 
-### Step 5: Open Frontend
+## Email and verification
 
-1. Open the frontend folder with a local server (recommended)
-2. Option A - Using Python:
-   ```bash
-   cd frontend
-   python -m http.server 8000
-   # Or for Python 2:
-   python -m SimpleHTTPServer 8000
-   ```
-   Then open http://localhost:8000
+Email is sent only when Composer dependencies, a valid `APP_URL`, and all required `SMTP_*` settings are present. Set `APP_URL` to the site's HTTPS origin (for example, `https://portfolio.example.com`; keep any subdirectory in `APP_BASE_PATH`), then configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE` (`tls` or `ssl`), `SMTP_USER`, `SMTP_PASSWORD`, and `SMTP_FROM_EMAIL` in the server environment. Registration and password recovery explicitly report when email is unavailable; the application does not claim that an email was sent.
 
-3. Option B - Using Node.js http-server:
-   ```bash
-   npm install -g http-server
-   cd frontend
-   http-server
-   ```
-   Then open http://localhost:8080
+Email confirmation links are supported. Set `EMAIL_VERIFICATION_REQUIRED=1` only after SMTP has been tested. The default is `0`, so an unverified account may sign in while confirmation email remains optional. Password reset links are single-use, stored only as hashes, and expire after 30 minutes.
 
-4. Or simply open `frontend/index.html` directly in your browser (some features may not work)
+Set `APP_FORCE_HTTPS=1` in production behind HTTPS. Configure the web server's document root and access-deny rules for the private directories if it is not Apache.
 
-## API Endpoints
+## Security behavior
 
-### Products
-- `GET /api/products` - Get all products
-- `GET /api/products?category=Cosmetics` - Get products by category
-- `GET /api/products/:id` - Get single product
-- `POST /api/products` - Add new product
-- `PUT /api/products/:id` - Update product
-- `DELETE /api/products/:id` - Delete product
-
-### Orders
-- `GET /api/orders` - Get all orders
-- `GET /api/orders/:id` - Get single order
-- `POST /api/orders` - Create new order
-- `PUT /api/orders/:id` - Update order status
-- `DELETE /api/orders/:id` - Delete order
-
-## Admin Login
-
-**URL**: http://localhost:8000/admin.html
-- **Username**: admin
-- **Password**: admin123
-
-## How to Use
-
-### As a Customer:
-1. Visit the homepage
-2. Browse products by category (Cosmetics or Baby Dresses)
-3. Click on a product to see details
-4. Click "Add to Cart" to add items
-5. Go to Cart page to review items
-6. Click "Proceed to Checkout"
-7. Fill in your details and place order
-8. Order will be saved in the database
-
-### As an Admin:
-1. Go to Admin page
-2. Login with credentials (admin/admin123)
-3. **Products Tab**: 
-   - Add new products using the form
-   - Edit product names/prices by clicking Edit
-   - Delete products by clicking Delete
-4. **Orders Tab**:
-   - View all customer orders
-
-## Sample Products to Add
-
-### Cosmetics:
-- Product: "Lipstick Red"
-  - Price: 15.99
-  - Image: https://via.placeholder.com/300x300?text=Lipstick+Red
-  - Description: Premium matte red lipstick with long-lasting formula
-
-- Product: "Foundation Base"
-  - Price: 24.99
-  - Image: https://via.placeholder.com/300x300?text=Foundation+Base
-  - Description: Lightweight foundation with SPF 15 protection
-
-### Baby Dresses:
-- Product: "Pink Baby Dress"
-  - Price: 19.99
-  - Image: https://via.placeholder.com/300x300?text=Pink+Dress
-  - Description: Cute pink cotton dress for babies aged 0-6 months
-
-- Product: "Blue Baby Romper"
-  - Price: 17.99
-  - Image: https://via.placeholder.com/300x300?text=Blue+Romper
-  - Description: Comfortable blue romper suit for baby boys
-
-## Troubleshooting
-
-### "Cannot connect to MongoDB"
-- Make sure MongoDB is running
-- Windows: Check if "MongoDB Server" service is running in Services
-- Linux/Mac: Run `brew services start mongodb-community`
-
-### "Cannot GET /api/products"
-- Make sure backend server is running (npm start)
-- Check that you're accessing from the correct port (5000 for backend)
-
-### CORS errors
-- Backend already has CORS enabled
-- Make sure frontend is accessing via proper domain (localhost:8000)
-
-### Cart not working
-- Check browser's Local Storage is enabled
-- Check browser console for errors (F12 key)
-
-### Products not loading
-- Start MongoDB first
-- Start backend server (npm start)
-- Wait a few seconds for MongoDB connection
-- Refresh the page
-
-## Environment Variables
-
-Create a `.env` file in the backend folder (optional):
-```
-MONGODB_URI=mongodb://localhost:27017/mystore
-```
-
-If using MongoDB Atlas (cloud):
-```
-MONGODB_URI=mongodb+srv://username:password@cluster.mongodb.net/mystore
-```
-
-## Technologies Used
-
-**Frontend:**
-- HTML5
-- CSS3 (Responsive)
-- JavaScript (Vanilla)
-- Fetch API
-
-**Backend:**
-- Node.js
-- Express.js
-- MongoDB
-- Mongoose ODM
-
-## Database Schema
-
-### Product Collection
-```javascript
-{
-  _id: ObjectId,
-  name: String,
-  price: Number,
-  category: String (Cosmetics | Baby Dresses),
-  image: String (URL),
-  description: String,
-  createdAt: Date
-}
-```
-
-### Order Collection
-```javascript
-{
-  _id: ObjectId,
-  customerName: String,
-  customerEmail: String,
-  customerPhone: String,
-  customerAddress: String,
-  customerCity: String,
-  customerZip: String,
-  items: Array[
-    {
-      id: String,
-      name: String,
-      price: Number,
-      image: String,
-      quantity: Number
-    }
-  ],
-  subtotal: Number,
-  tax: Number,
-  total: Number,
-  orderDate: Date,
-  status: String (pending | processing | shipped | delivered)
-}
-```
-
-## Future Enhancements
-
-- Payment gateway integration (Stripe/PayPal)
-- User authentication and profiles
-- Product reviews and ratings
-- Email notifications
-- Inventory management
-- Advanced admin dashboard
-- Multiple payment methods
-- Wishlist feature
-- Product search functionality
-- Newsletter subscription
-
-## License
-
-This project is open source and available for educational purposes.
-
-## Support
-
-For issues or questions, check the console for error messages and verify:
-1. MongoDB is running
-2. Backend server is running (port 5000)
-3. Frontend is served from a local server
-4. No CORS errors in browser console
+- Passwords use PHP's `password_hash()` / `password_verify()` APIs.
+- Form submissions use session-bound CSRF tokens and PDO prepared statements.
+- Sessions use strict mode, HTTP-only `SameSite=Lax` cookies, session ID renewal at login, and no-store response headers.
+- Remember-me tokens are random, hashed in the database, rotated when used, and revocable at logout.
+- Password reset increments the account authentication version and revokes remembered sessions.
+- The admin dashboard lists basic account details only; it never exposes password hashes.
